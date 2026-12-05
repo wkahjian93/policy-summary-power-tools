@@ -27,6 +27,8 @@ Every client has a farm card: a **Before you meet** brief (last meeting, family 
 - **🔁 Follow-ups:** everyone you present to is listed automatically with a Day 1 to Day 5 table (First to Fifth follow-up), days since the presentation, follow-ups done (x/5), and a red flag when someone is behind or has had no follow-up for 3 days. **Log follow-up** (WhatsApp, call or met), **Closed** or **Stop**. A new presentation starts the plan again.
 - **3️⃣ 三访:** only face-to-face visits: today's count, V / R / month, the report, and the last 14 days. WhatsApp or call follow-ups count as activities but not as 三访 visits (untick "Face-to-face visit" when logging).
 
+**Feel:** buttons and cards press down when tapped, screens slide in and out, and a box that slides up can be swiped down to close it (not the ones that are busy or must be answered). Phones set to Reduce Motion get no animation.
+
 ## Daily 三访 report
 
 **While recording**, the record screen shows the REDEFINE guide (11 questions: time spent, what you did, CFF priorities, which stage had an issue (Relax–Disturb–Release–Close), income and cash flow, hot button, concept, plan and ANP, objections, how you handled them, next move). You don't have to cover all of them. The AI files your answers under each question in the client's farm, and you can edit them on the review screen.

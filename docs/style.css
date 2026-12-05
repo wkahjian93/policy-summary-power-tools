@@ -289,3 +289,119 @@ a.btn.nx{text-decoration:none}
 .cmp-it .t small{color:var(--muted);font-size:12.5px}
 .cmp-n{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line,#E4E1D8);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
 .cmp-it.on .cmp-n{background:var(--ink,#14213D);border-color:var(--ink,#14213D);color:#fff}
+
+/* ===================== iPhone feel: depth + motion =====================
+   A motion and depth layer only: colours, fonts and layout are unchanged.
+   One easing family like iOS: --ease (quick out, soft landing) and --spring (tiny overshoot).
+   3D comes from layered shadows (a tight contact shadow + a soft far one) and a thin top highlight.
+   backdrop-filter only on the top bar, bottom tab bar and the action dock (never big areas).
+   Nothing here touches the report pages (.rp-*): the PDF and its preview stay flat.
+   app.js: sheet()/closeSheet() (open/close + swipe down), segPills(), withMotion() (screen changes), riseIn(). */
+:root{--ease:cubic-bezier(.32,.72,0,1);--spring:cubic-bezier(.34,1.36,.64,1);
+  --sh1:0 1px 1px rgba(16,24,40,.04),0 2px 6px rgba(16,24,40,.05),0 10px 24px -8px rgba(16,24,40,.10);
+  --sh2:0 2px 4px rgba(16,24,40,.06),0 12px 32px -6px rgba(16,24,40,.18);
+  --hi:inset 0 1px 0 rgba(255,255,255,.7)}
+
+/* surfaces float */
+.card,.item,.polwrap,.cmp-it{box-shadow:var(--hi),var(--sh1)}
+.hero{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 2px 4px rgba(20,33,61,.12),0 16px 34px -10px rgba(20,33,61,.45)}
+.ben{box-shadow:var(--hi),0 1px 2px rgba(16,24,40,.05)}
+.cmp-it.on{box-shadow:var(--hi),0 2px 4px rgba(201,150,46,.15),0 10px 22px -10px rgba(201,150,46,.45)}
+
+/* top bar: glass with a soft lower edge (content slides under it) */
+.bar{background:linear-gradient(180deg,color-mix(in srgb,var(--ink) 94%,#fff 6%),color-mix(in srgb,var(--ink) 86%,transparent));
+  -webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);
+  box-shadow:inset 0 -1px 0 rgba(255,255,255,.06),0 6px 18px -10px rgba(0,0,0,.45)}
+/* bottom tab bar and the action dock: real iOS glass */
+.tabbar{background:color-mix(in srgb,#fff 72%,transparent);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);
+  border-top:.5px solid color-mix(in srgb,var(--line) 80%,transparent);box-shadow:0 -8px 24px -14px rgba(0,0,0,.25)}
+.dock{background:color-mix(in srgb,var(--paper) 78%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
+  border-top:.5px solid color-mix(in srgb,var(--line) 80%,transparent);box-shadow:0 -8px 24px -14px rgba(0,0,0,.22)}
+.tabbar a span{transition:transform .35s var(--spring)}
+.tabbar a.on span{transform:translateY(-1px) scale(1.08)}
+
+/* buttons: a light top edge so they look pressable; the main actions are raised and glossy */
+.btn{box-shadow:var(--hi),0 1px 2px rgba(16,24,40,.06)}
+.btn.ghost,.ghost-l,.btn:disabled{box-shadow:none}
+.btn.primary{background-image:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 2px 4px rgba(201,150,46,.25),0 8px 18px -8px rgba(201,150,46,.6)}
+.btn.navy{background-image:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,0));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 4px rgba(20,33,61,.2),0 8px 18px -8px rgba(20,33,61,.5)}
+.btn.primary.rec-big{background-image:radial-gradient(120% 90% at 30% 15%,#E6B85A 0%,var(--gold) 55%,#A97A20 100%);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.45),inset 0 -3px 6px rgba(0,0,0,.12),0 3px 6px rgba(201,150,46,.35),0 14px 28px -6px rgba(201,150,46,.55)}
+.mic:not(.on){background-image:radial-gradient(120% 90% at 30% 20%,#E6B85A 0%,var(--gold) 55%,#A97A20 100%);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.4),inset 0 -4px 8px rgba(0,0,0,.14),0 4px 8px rgba(201,150,46,.3),0 14px 30px -6px rgba(201,150,46,.5)}
+.xbtn{box-shadow:var(--hi),0 1px 2px rgba(16,24,40,.08)}
+.chip[aria-pressed=true],.acttabs button[aria-pressed=true]{box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 4px 10px -4px rgba(20,33,61,.5)}
+.steps span.on{box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 3px 8px -4px rgba(20,33,61,.5)}
+
+/* segmented control: the white pill slides between choices (app.js segPills) */
+.seg{position:relative;box-shadow:inset 0 1px 2px rgba(16,24,40,.08)}
+.seg button{position:relative;z-index:1;transition:color .25s var(--ease),transform .2s var(--ease)}
+.seg .seg-pill{position:absolute;left:0;top:0;z-index:0;border-radius:9px;background:#fff;box-shadow:0 3px 8px rgba(16,24,40,.12),0 1px 1px rgba(16,24,40,.06),var(--hi);
+  pointer-events:none;transition:transform .42s var(--ease),width .42s var(--ease),height .42s var(--ease);will-change:transform}
+.seg.pilled button[aria-pressed=true]{background:none;box-shadow:none}
+
+/* press feedback: everything tappable sinks a little and springs back */
+.btn,.chip,.xbtn,.bar .ib,.item,.pshero,.cmp-it,.acttabs button,.flagnote button,.ben-h button,.pick .th,.thx,.tinylink,.syncline,.mic,.tl-del,.tl-resend{
+  transition:transform .35s var(--spring),opacity .2s,box-shadow .25s var(--ease),background-color .2s,color .2s,border-color .2s}
+.btn:active:not(:disabled),.chip:active,.xbtn:active,.bar .ib:active,.acttabs button:active,.flagnote button:active,.ben-h button:active,.pick .th:active,.thx:active,.tinylink:active,.syncline:active{transform:scale(.95);transition-duration:.08s}
+.item:active,.pshero:active,.cmp-it:active{transform:scale(.98);transition-duration:.1s}
+.mic:active{transform:scale(.94);transition-duration:.1s}
+.tabbar a:active span{transform:scale(.85);transition-duration:.08s}
+.seg button:active{transform:scale(.94);transition-duration:.08s}
+
+/* sheets: spring up from the bottom, the page behind dims in, a grabber on top; swipe down closes (not on locked boxes) */
+.sheet{animation:scrimin .32s var(--ease)}
+.sheet-in{position:relative;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 -12px 40px rgba(0,0,0,.22);will-change:transform}
+.sheet:not(.swap)>.sheet-in{animation:sheetin .5s var(--ease)}
+.sheet.swap>.sheet-in{animation:sheetswap .24s var(--ease)}
+.sheet-in.dragging{animation:none;transition:none}
+.sheet-in.snap{transition:transform .45s var(--ease)}
+@keyframes scrimin{from{background-color:rgba(10,15,30,0)}}
+@keyframes sheetin{from{transform:translate3d(0,100%,0)}}
+@keyframes sheetswap{from{opacity:.55}}
+.sheet.sheet-ghost{z-index:49;pointer-events:none;animation:scrimout .3s var(--ease) forwards}
+.sheet.sheet-ghost>.sheet-in{animation:sheetout .32s var(--ease) forwards}
+@keyframes scrimout{to{background-color:rgba(10,15,30,0)}}
+@keyframes sheetout{to{transform:translate3d(0,105%,0)}}
+@media (max-width:759px){
+  .sheet:not([data-lock])>.sheet-in::before{content:"";position:absolute;z-index:4;top:6px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;
+    background:color-mix(in srgb,var(--muted) 45%,transparent)}
+}
+/* toast pops up */
+.toast:not([hidden]){animation:toastin .4s var(--spring)}
+@keyframes toastin{from{opacity:0;transform:translate(-50%,12px) scale(.96)}}
+
+/* first cards of a newly opened screen rise in (app.js riseIn, only on a screen change) */
+.rise{animation:rise .45s var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translate3d(0,8px,0)}}
+
+/* screen changes like iOS (View Transitions; browsers without it switch instantly).
+   The tab bar and the action dock stay still; a deeper screen slides in from the right, back slides it out, tabs cross-fade. */
+.tabbar{view-transition-name:tabbar}
+.dock{view-transition-name:dock}
+::view-transition-group(*){animation-duration:.42s;animation-timing-function:var(--ease)}
+html[data-nav=push]::view-transition-old(root){animation:.42s var(--ease) both vt-out-l}
+html[data-nav=push]::view-transition-new(root){animation:.42s var(--ease) both vt-in-r}
+html[data-nav=back]::view-transition-old(root){animation:.42s var(--ease) both vt-out-r;z-index:2}
+html[data-nav=back]::view-transition-new(root){animation:.42s var(--ease) both vt-in-l}
+html[data-nav=fade]::view-transition-old(root){animation:.2s ease-out both vt-fade-out}
+html[data-nav=fade]::view-transition-new(root){animation:.28s var(--ease) both vt-fade-in}
+@keyframes vt-in-r{from{transform:translateX(100%);box-shadow:-12px 0 30px rgba(0,0,0,.18)}to{box-shadow:-12px 0 30px rgba(0,0,0,0)}}
+@keyframes vt-out-l{to{transform:translateX(-28%);filter:brightness(.82)}}
+@keyframes vt-out-r{to{transform:translateX(100%)}}
+@keyframes vt-in-l{from{transform:translateX(-28%);filter:brightness(.82)}}
+@keyframes vt-fade-out{to{opacity:0}}
+@keyframes vt-fade-in{from{opacity:0;transform:scale(.985)}}
+
+/* print stays flat (report pages .rp-* keep their own styling) */
+@media print{
+  .card,.item,.polwrap,.cmp-it,.hero,.ben,.btn,.mic,.xbtn,.chip,.acttabs button,.steps span,.seg,.seg-pill,.sheet-in,.bar,.tabbar,.dock{box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;background-image:none!important}
+  .rise,.sheet,.sheet-in,.toast,.mic{animation:none!important;transition:none!important}
+  .tabbar a.on span{transform:none!important}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}

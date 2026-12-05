@@ -25,13 +25,33 @@
   let toastT;
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), 3200); }
   function sheet(html, onMount) {
-    const s = $('#sheet'); s.innerHTML = `<div class="sheet-in" role="dialog" aria-modal="true">${html}</div>`; s.hidden = false;
+    const s = $('#sheet');
+    s.classList.toggle('swap', !s.hidden || Date.now() < sheetQuiet);   // iPhone feel: only a fresh open springs up; a box that replaces another just fades
+    s.innerHTML = `<div class="sheet-in" role="dialog" aria-modal="true">${html}</div>`; s.hidden = false;
     s.onclick = e => { if (e.target === s && !s.dataset.lock) closeSheet(); };
     $$('[data-close]', s).forEach(b => b.onclick = closeSheet);
     onMount && onMount(s.firstChild);
+    segPills();
     return s.firstChild;
   }
-  function closeSheet() { const s = $('#sheet'); s.hidden = true; s.innerHTML = ''; delete s.dataset.lock; }
+  /* closing slides the box down: a copy animates out on its own layer and the real sheet is emptied at once,
+     so code that closes one box and opens the next straight away keeps working. closeSheet(true) = instant, no animation. */
+  let sheetQuiet = 0;
+  function closeSheet(quiet) {
+    const s = $('#sheet'), inner = s.firstChild;
+    if (quiet === true) sheetQuiet = Date.now() + 100;
+    else if (!s.hidden && inner && !reducedMotion()) {
+      const g = s.cloneNode(true), cur = inner.style.transform, top = inner.scrollTop;
+      g.removeAttribute('id'); g.hidden = false; g.className = 'sheet sheet-ghost'; g.setAttribute('aria-hidden', 'true'); g.removeAttribute('data-lock');
+      g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+      const gi = g.firstChild; gi.classList.remove('dragging', 'snap'); gi.style.transform = '';
+      document.body.appendChild(g); gi.scrollTop = top;
+      if (cur) { gi.style.animation = 'none'; gi.style.transform = cur; gi.offsetWidth; gi.style.transition = 'transform .3s cubic-bezier(.32,.72,0,1)'; gi.style.transform = 'translate3d(0,105%,0)'; }
+      setTimeout(() => g.remove(), 360);
+    }
+    s.hidden = true; s.innerHTML = ''; s.style.backgroundColor = ''; s.style.transition = ''; delete s.dataset.lock;
+  }
+  const reducedMotion = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   function confirmBox(title, body, okLabel, danger) {
     return new Promise(done => {
       const el = sheet(`<h3>${esc(title)}</h3><p>${body}</p><div class="row"><button class="btn" data-x>Cancel</button><button class="btn ${danger ? 'navy' : 'primary'}" data-ok>${esc(okLabel)}</button></div>`);
@@ -52,7 +72,7 @@
 
   /* ---------- router ---------- */
   function route() {
-    closeSheet(); leaveGuard = null;
+    closeSheet(!!sending); leaveGuard = null;   // the send sheet comes straight back, so it closes without animation
     if (sending) setTimeout(showSend, 0);   // a screen refresh (sync, Calendar) must never close the send sheet
     else if (pendingNext) { const p = pendingNext; pendingNext = null; setTimeout(() => nextSheet(p), 0); }   // after saving a meeting: offer Calendar and 定联
     /* link from 定联 (Customer Relationship App) after "Presented": #/record?name=<name> starts a recording for that person */
@@ -92,7 +112,93 @@
     }
     home();
   }
-  addEventListener('hashchange', route);
+  /* ---------- iPhone feel: screens push in from the right and slide back; sibling tabs cross-fade (View Transitions) ---------- */
+  const TABR = {'': 1, summaries: 1, activity: 1, followups: 1, day: 1};
+  const hashParts = h => h.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean);
+  function navKind(from, to) {
+    const a = hashParts(from), b = hashParts(to);
+    const ta = TABR[a[0] || ''] && a.length <= 1, tb = TABR[b[0] || ''] && b.length <= 1;
+    if (ta && tb) return 'fade';
+    if (ta) return 'push'; if (tb) return 'back';
+    if (a[0] === b[0]) return b.length > a.length ? 'push' : b.length < a.length ? 'back' : 'fade';
+    return 'push';
+  }
+  function withMotion(kind, fn) {
+    if (!document.startViewTransition || reducedMotion() || document.hidden || !kind) return fn();
+    const de = document.documentElement; de.dataset.nav = kind;
+    try {
+      const vt = document.startViewTransition(fn);
+      vt.ready.catch(() => {}); vt.updateCallbackDone.catch(() => {});
+      vt.finished.then(() => { if (de.dataset.nav === kind) delete de.dataset.nav; }, () => { delete de.dataset.nav; });
+    } catch (e) { delete de.dataset.nav; fn(); }
+  }
+  /* the first cards and rows of a newly opened screen rise in, 30 ms apart (only on a screen change, never on a re-draw) */
+  function riseIn() {
+    if (reducedMotion()) return;
+    $$('#app .wrap > .card, #app .wrap > .item').slice(0, 8).forEach((el, i) => {
+      el.style.animationDelay = (i * 30) + 'ms'; el.classList.add('rise');
+      el.addEventListener('animationend', () => { el.classList.remove('rise'); el.style.animationDelay = ''; }, {once: true});
+    });
+  }
+  let lastHash = location.hash;
+  addEventListener('hashchange', () => {
+    const from = lastHash, to = location.hash;
+    withMotion(from === to ? '' : navKind(from, to), () => { route(); lastHash = location.hash; segPills(); riseIn(); });
+  });
+  /* ---------- iPhone feel: a pill slides between the choices of every segmented control ---------- */
+  let SEGX = {};
+  function segPills() {
+    $$('.seg').forEach((seg, i) => {
+      const on = seg.querySelector(':scope > button[aria-pressed="true"]');
+      let pill = seg.querySelector(':scope > .seg-pill');
+      const key = (seg.closest('#sheet') ? 'm' : 'p') + i + ':' + (seg.id || seg.className);
+      if (!on) { if (pill) pill.remove(); seg.classList.remove('pilled'); return; }
+      const box = {x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight};
+      if (!box.w) return;
+      const fresh = !pill;
+      if (fresh) { pill = document.createElement('i'); pill.className = 'seg-pill'; seg.insertBefore(pill, seg.firstChild); seg.classList.add('pilled'); }
+      const last = SEGX[key], place = (b, anim) => { pill.style.transition = anim ? '' : 'none'; pill.style.width = b.w + 'px'; pill.style.height = b.h + 'px'; pill.style.transform = 'translate3d(' + b.x + 'px,' + b.y + 'px,0)'; };
+      if (fresh && last && (last.x !== box.x || last.y !== box.y) && !reducedMotion()) { place(last, false); pill.offsetWidth; place(box, true); }
+      else place(box, !fresh);
+      SEGX[key] = box;
+    });
+  }
+  addEventListener('resize', () => { SEGX = {}; $$('.seg-pill').forEach(p => p.remove()); segPills(); });
+  document.addEventListener('click', () => requestAnimationFrame(segPills));   // segments that flip aria-pressed without a full redraw
+  /* ---------- iPhone feel: swipe a bottom sheet down to close it (phone width; same rule as tapping outside: locked boxes never close) ---------- */
+  let SW = null;
+  document.addEventListener('touchstart', ev => {
+    SW = null;
+    const s = $('#sheet'), sh = ev.target.closest && ev.target.closest('#sheet > .sheet-in');
+    if (!sh || s.dataset.lock || ev.touches.length > 1 || innerWidth >= 760) return;
+    if (ev.target.closest('input, textarea, select, .chips, .thumbs, .pick, [data-noswipe]') || sh.scrollTop > 0) return;
+    SW = {sh, y: ev.touches[0].clientY, x: ev.touches[0].clientX, t: Date.now(), dy: 0, on: false};
+  }, {passive: true});
+  document.addEventListener('touchmove', ev => {
+    if (!SW) return;
+    const dy = ev.touches[0].clientY - SW.y, dx = ev.touches[0].clientX - SW.x;
+    if (!SW.on) {
+      if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
+      if (dy <= 0 || Math.abs(dx) > Math.abs(dy) || SW.sh.scrollTop > 0) { SW = null; return; }
+      SW.on = true; SW.sh.classList.remove('snap'); SW.sh.classList.add('dragging');
+    }
+    if (ev.cancelable) ev.preventDefault();
+    SW.dy = Math.max(0, dy); if (SW.sh.classList.contains('dirty')) SW.dy = Math.pow(SW.dy, .75);   // something typed: it stretches but won't close
+    SW.sh.style.transform = 'translate3d(0,' + SW.dy + 'px,0)';
+    const s = $('#sheet'); s.style.transition = 'none'; s.style.backgroundColor = 'rgba(10,15,30,' + (.5 * Math.max(.15, 1 - SW.dy / (SW.sh.offsetHeight || 600))).toFixed(3) + ')';
+  }, {passive: false});
+  function sheetSwipeEnd() {
+    if (!SW) return; const w = SW; SW = null; if (!w.on) return;
+    const v = w.dy / Math.max(1, Date.now() - w.t), sh = w.sh, s = $('#sheet');
+    sh.classList.remove('dragging');
+    if (sh.parentNode === s && !s.dataset.lock && !sh.classList.contains('dirty') && (w.dy > Math.min(140, sh.offsetHeight * .3) || (v > .5 && w.dy > 30))) return closeSheet();
+    s.style.transition = 'background-color .3s'; s.style.backgroundColor = '';
+    sh.classList.add('snap'); sh.style.transform = '';
+    setTimeout(() => { sh.classList.remove('snap'); s.style.transition = ''; }, 460);
+  }
+  document.addEventListener('input', ev => { const sh = ev.target.closest && ev.target.closest('#sheet > .sheet-in'); if (sh && /INPUT|TEXTAREA/.test(ev.target.tagName) && ev.target.type !== 'checkbox' && ev.target.type !== 'radio') sh.classList.add('dirty'); });
+  document.addEventListener('touchend', sheetSwipeEnd); document.addEventListener('touchcancel', sheetSwipeEnd);
+  document.addEventListener('touchstart', () => {}, {passive: true});   // lets iPhone show :active (the press-down look)
 
   /* ---------- home ---------- */
   function home() {
@@ -1940,6 +2046,7 @@
   }
 
   route();
+  segPills();
   resumeSend();
   syncNow();
   prPull('quiet');
